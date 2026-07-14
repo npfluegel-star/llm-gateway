@@ -1,0 +1,56 @@
+# LiteLLM gateway — two-tier model router for Nick's automations
+# Surfaces exposed:
+#   OpenAI  -> http://localhost:4000/chat/completions   (Python automations)
+#   Anthropic -> http://localhost:4000/anthropic/v1/messages  (Claude Code / cub via ANTHROPIC_BASE_URL)
+#
+# Tiers (call by model_name):
+#   fast   -> serverless OSS, filter/classify/tag/extract   (cheap, high volume)
+#   reason -> serverless OSS, mid reasoning                 (cheap)
+#   smart  -> Claude via a real API key                     (sanctioned/ToS-clean; synthesis + agentic)
+#
+# NOTE: OSS model IDs below are marked VERIFY — confirm against the live provider catalog
+# once keys are set (provider model ids drift). Swap freely; the model_name aliases are stable.
+
+model_list:
+  # ---- fast tier (Groq: lowest latency + cost, for the filter role) ----
+  - model_name: fast
+    litellm_params:
+      model: groq/llama-3.1-8b-instant          # VERIFY (alt: groq/qwen3-8b if available)
+      api_key: os.environ/GROQ_API_KEY
+  - model_name: fast                             # fallback backend for fast tier
+    litellm_params:
+      model: together_ai/Qwen/Qwen2.5-7B-Instruct-Turbo   # VERIFY
+      api_key: os.environ/TOGETHER_API_KEY
+
+  # ---- reason tier (Together: cheap strong reasoning) ----
+  - model_name: reason
+    litellm_params:
+      model: together_ai/deepseek-ai/DeepSeek-V3          # VERIFY
+      api_key: os.environ/TOGETHER_API_KEY
+
+  # ---- smart tier (Claude via API key = ToS-clean; used by cub + synthesis) ----
+  - model_name: smart
+    litellm_params:
+      model: anthropic/claude-sonnet-5                    # VERIFY exact api id
+      api_key: os.environ/ANTHROPIC_API_KEY
+  - model_name: smart-opus
+    litellm_params:
+      model: anthropic/claude-opus-4-8                    # VERIFY exact api id
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+# If an OSS tier errors, fall back up to Claude rather than failing the automation.
+router_settings:
+  fallbacks:
+    - fast: ["reason", "smart"]
+    - reason: ["smart"]
+  num_retries: 2
+  timeout: 60
+
+litellm_settings:
+  drop_params: true            # tolerate provider-specific param differences across tiers
+  max_budget: 50               # USD spend ceiling (safety cap; raise once trusted)
+  budget_duration: 30d
+  success_callback: []         # cost/usage logged to the proxy DB by default
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY   # the single virtual key automations present
