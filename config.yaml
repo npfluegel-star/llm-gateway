@@ -13,29 +13,30 @@
 
 model_list:
   # ---- fast tier (Groq: lowest latency + cost, for the filter role) ----
+  # Model IDs verified against live provider docs 2026-07-14.
   - model_name: fast
     litellm_params:
-      model: groq/llama-3.1-8b-instant          # VERIFY (alt: groq/qwen3-8b if available)
-      api_key: os.environ/GROQ_API_KEY
-  - model_name: fast                             # fallback backend for fast tier
+      model: groq/openai/gpt-oss-20b            # Groq's fastest cheap model ($0.075/$0.30); replaced
+      api_key: os.environ/GROQ_API_KEY          # llama-3.1-8b-instant (shutting down 2026-08-16).
+  - model_name: fast                            # fallback backend for the fast tier
     litellm_params:
-      model: together_ai/Qwen/Qwen2.5-7B-Instruct-Turbo   # VERIFY
+      model: together_ai/Qwen/Qwen2.5-7B-Instruct-Turbo  # small serverless (Qwen3-small is dedicated-only)
       api_key: os.environ/TOGETHER_API_KEY
 
   # ---- reason tier (Together: cheap strong reasoning) ----
   - model_name: reason
     litellm_params:
-      model: together_ai/deepseek-ai/DeepSeek-V3          # VERIFY
+      model: together_ai/deepseek-ai/DeepSeek-V3.1        # current cheap reasoning (thinking toggle)
       api_key: os.environ/TOGETHER_API_KEY
 
   # ---- smart tier (Claude via API key = ToS-clean; used by cub + synthesis) ----
   - model_name: smart
     litellm_params:
-      model: anthropic/claude-sonnet-5                    # VERIFY exact api id
+      model: anthropic/claude-sonnet-5                    # verified current api id
       api_key: os.environ/ANTHROPIC_API_KEY
   - model_name: smart-opus
     litellm_params:
-      model: anthropic/claude-opus-4-8                    # VERIFY exact api id
+      model: anthropic/claude-opus-4-8                    # verified current api id
       api_key: os.environ/ANTHROPIC_API_KEY
 
 # If an OSS tier errors, fall back up to Claude rather than failing the automation.
